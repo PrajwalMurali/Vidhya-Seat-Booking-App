@@ -9,6 +9,14 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <!-- Sticky Marketplace Navbar -->
@@ -63,7 +71,7 @@
               <input
                 type="search"
                 id="search-input"
-                placeholder="SG Palya, Koramangala, BTM..."
+                placeholder="Chandra Layout, Vijayanagar..."
                 autocomplete="off"
               />
             </div>
@@ -97,7 +105,6 @@
           <!-- Quick-Access Category Pills -->
           <div id="amenity-filters" class="quick-pills" role="group" aria-label="Quick browsing categories">
             <button type="button" class="chip is-active" data-filter="all">All Study Centers</button>
-            <button type="button" class="chip" data-filter="near-christ">Near Christ University</button>
             <button type="button" class="chip" data-filter="24/7">24/7 Exam Hubs</button>
             <button type="button" class="chip" data-filter="Silent Zone">Silent Zone</button>
             <button type="button" class="chip" data-filter="AC">AC + Fast Wi-Fi</button>
@@ -287,6 +294,28 @@
             <button type="button" id="btn-direct-set" class="btn btn-secondary">Set Flex</button>
             <button type="button" id="btn-mark-verified" class="btn btn-cta">Verify Now</button>
           </div>
+
+          <hr class="panel-divider" />
+
+          <h4 style="margin: 0 0 10px; color: var(--navy);">Manual Center Capacity &amp; Pricing Setup</h4>
+          <form id="owner-setup-form" class="setup-grid">
+            <label>Total Seats
+              <input type="number" id="setup-total-seats" min="0" required />
+            </label>
+            <label>Monthly Cabins
+              <input type="number" id="setup-monthly-seats" min="0" required />
+            </label>
+            <label>Day Pass (&#8377;)
+              <input type="number" id="setup-day-price" min="0" required />
+            </label>
+            <label>Weekly (&#8377;)
+              <input type="number" id="setup-weekly-price" min="0" required />
+            </label>
+            <label>Monthly (&#8377;)
+              <input type="number" id="setup-monthly-price" min="0" required />
+            </label>
+            <button type="submit" class="btn btn-primary" style="align-self: end;">Save Setup</button>
+          </form>
         </div>
 
         <div class="panel">
@@ -331,17 +360,29 @@
     <div class="container footer-inner">
       <div>
         <strong>Vidhya</strong>
-        <p>Built for students around Christ University, SG Palya, Koramangala &amp; BTM Layout.</p>
+        <p>Live Study Center &amp; Library Seat Platform — Bengaluru.</p>
       </div>
       <div class="footer-links">
         <span>Zero Booking Fee</span>
         <span>&bull;</span>
-        <span>Verified Study Centers</span>
+        <span>3D Room Preview</span>
         <span>&bull;</span>
         <span>Real-Time Seat Sync</span>
       </div>
     </div>
   </footer>
+
+  <!-- 3D Room View Modal -->
+  <div id="room-3d-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="room-3d-title">
+    <div class="modal-card modal-3d-card">
+      <button type="button" id="close-3d-modal-btn" class="modal-close" aria-label="Close 3D view">&times;</button>
+      <div class="room-3d-header">
+        <h3 id="room-3d-title">SMS Study Centre — 3D Room View</h3>
+        <span class="room-3d-hint">Drag to rotate &bull; Scroll to zoom &bull; Right-click to pan</span>
+      </div>
+      <div id="three-room-container" class="three-room-container"></div>
+    </div>
+  </div>
 
   <!-- Center Detail Modal -->
   <div id="center-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-center-name">
@@ -354,6 +395,6 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container" aria-live="assertive"></div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>
