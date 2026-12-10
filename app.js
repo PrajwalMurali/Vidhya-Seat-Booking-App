@@ -1,18 +1,23 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "vidhya_frontend_state_v1";
+  const STORAGE_KEY = "vidhya_frontend_state_v2";
   const HOLD_DURATION_SEC = 20 * 60;
 
   const DEFAULT_CENTERS = [
     {
       id: "c1",
       name: "Saraswati Silent Reading Room",
+      badge: "Top Rated • Near Christ",
+      theme: "",
       address: "5th Block, Koramangala (400m from Christ Back Gate)",
       distanceKm: 0.4,
       totalSeats: 80,
       monthlyReserved: 52,
       availableFlex: 14,
+      dayPrice: 99,
+      weeklyPrice: 549,
+      monthlyPrice: 2100,
       updatedMinutesAgo: 3,
       rating: 4.8,
       wifiMbps: 150,
@@ -27,11 +32,16 @@
     {
       id: "c2",
       name: "Nalanda 24/7 Study Hub",
+      badge: "Featured • 24/7 Access",
+      theme: "theme-2",
       address: "SG Palya Main Road, Near Dairy Circle",
       distanceKm: 0.7,
       totalSeats: 110,
       monthlyReserved: 70,
       availableFlex: 6,
+      dayPrice: 120,
+      weeklyPrice: 699,
+      monthlyPrice: 2500,
       updatedMinutesAgo: 8,
       rating: 4.6,
       wifiMbps: 200,
@@ -45,11 +55,16 @@
     {
       id: "c3",
       name: "Bodhi Tree Library & Cabins",
+      badge: "Quiet Cabins",
+      theme: "theme-3",
       address: "BTM 1st Stage, 16th Main Road",
       distanceKm: 1.4,
       totalSeats: 60,
       monthlyReserved: 42,
       availableFlex: 0,
+      dayPrice: 95,
+      weeklyPrice: 520,
+      monthlyPrice: 2000,
       updatedMinutesAgo: 12,
       rating: 4.5,
       wifiMbps: 100,
@@ -63,11 +78,16 @@
     {
       id: "c4",
       name: "Pragati Study Lounge",
+      badge: "Budget Friendly",
+      theme: "theme-4",
       address: "Tavarekere Main Road, Near Forum Mall",
       distanceKm: 0.9,
       totalSeats: 65,
       monthlyReserved: 35,
       availableFlex: 19,
+      dayPrice: 79,
+      weeklyPrice: 449,
+      monthlyPrice: 1750,
       updatedMinutesAgo: 42,
       rating: 4.3,
       wifiMbps: 80,
@@ -91,15 +111,14 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) return JSON.parse(raw);
-    } catch (_) {
-      // Fallback to defaults if localStorage is unavailable
-    }
+    } catch (_) {}
     return {
       centers: structuredClone(DEFAULT_CENTERS),
       members: structuredClone(DEFAULT_MEMBERS),
-      activeHold: null, // { centerId, centerName, status: 'held'|'checked_in', expiresAt }
+      activeHold: null,
       strikes: 0,
       search: "",
+      budget: "all",
       filter: "all",
       sort: "seats",
       selectedOwnerCenterId: "c1"
@@ -107,8 +126,6 @@
   }
 
   let state = loadState();
-  let currentView = "explore";
-  let timerInterval = null;
 
   function saveState() {
     try {
@@ -116,9 +133,9 @@
     } catch (_) {}
   }
 
-  // DOM Elements
   const els = {
     roleTabs: document.querySelectorAll(".role-tab"),
+    brandHome: document.getElementById("brand-home"),
     views: {
       explore: document.getElementById("view-explore"),
       pass: document.getElementById("view-pass"),
@@ -127,8 +144,11 @@
     statCenters: document.getElementById("stat-total-centers"),
     statFlex: document.getElementById("stat-total-flex"),
     statVerified: document.getElementById("stat-verified-centers"),
+    resultsCount: document.getElementById("results-count"),
     navHoldBadge: document.getElementById("nav-hold-badge"),
+    heroSearchForm: document.getElementById("hero-search-form"),
     searchInput: document.getElementById("search-input"),
+    budgetSelect: document.getElementById("budget-select"),
     sortSelect: document.getElementById("sort-select"),
     filterChips: document.querySelectorAll("#amenity-filters .chip"),
     centersGrid: document.getElementById("centers-grid"),
@@ -188,11 +208,7 @@
     els.statFlex.textContent = totalFlex;
     els.statVerified.textContent = verifiedCount;
 
-    if (state.activeHold) {
-      els.navHoldBadge.classList.remove("hidden");
-    } else {
-      els.navHoldBadge.classList.add("hidden");
-    }
+    els.navHoldBadge.classList.toggle("hidden", !state.activeHold);
   }
 
   function getFilteredCenters() {
@@ -204,7 +220,11 @@
         c.address.toLowerCase().includes(q);
       if (!matchesText) return false;
 
+      if (state.budget === "day-low" && c.dayPrice > 100) return false;
+      if (state.budget === "monthly-low" && c.monthlyPrice > 2200) return false;
+
       if (state.filter === "all") return true;
+      if (state.filter === "near-christ") return c.distanceKm <= 0.8;
       if (state.filter === "fresh") return c.updatedMinutesAgo <= 15;
       return c.amenities.includes(state.filter);
     });
@@ -223,6 +243,7 @@
   function renderExplore() {
     const centers = getFilteredCenters();
     els.centersGrid.innerHTML = "";
+    els.resultsCount.textContent = `Showing ${centers.length} center${centers.length === 1 ? "" : "s"}`;
 
     if (centers.length === 0) {
       els.emptyState.classList.remove("hidden");
@@ -239,40 +260,59 @@
       const card = document.createElement("article");
       card.className = "center-card";
       card.innerHTML = `
-        <div class="card-top">
+        <div class="card-banner ${center.theme}">
+          <span class="featured-tag">${center.badge}</span>
+          <span class="status-pill ${statusClass}">
+            ${center.availableFlex === 0 ? "FULL" : `${center.availableFlex} / ${maxFlex} flex free`}
+          </span>
+        </div>
+
+        <div class="card-body">
           <div>
             <h3 class="card-title">${center.name}</h3>
             <p class="card-address">${center.address}</p>
           </div>
-          <span class="status-pill ${statusClass}">
-            ${center.availableFlex === 0 ? "FULL" : `${center.availableFlex} / ${maxFlex} flex`}
-          </span>
-        </div>
 
-        <div class="card-meta-row">
-          <span>${center.distanceKm.toFixed(1)} km away &bull; &#9733; ${center.rating.toFixed(1)}</span>
-          <span class="freshness-badge ${isStale ? "is-stale" : ""}">
-            ${formatFreshness(center.updatedMinutesAgo)}
-          </span>
-        </div>
+          <div class="pricing-strip">
+            <div class="price-tier">
+              <span>Day Pass</span>
+              <strong>&#8377;${center.dayPrice}</strong>
+            </div>
+            <div class="price-tier">
+              <span>Weekly</span>
+              <strong>&#8377;${center.weeklyPrice}</strong>
+            </div>
+            <div class="price-tier">
+              <span>Monthly Cabin</span>
+              <strong>&#8377;${center.monthlyPrice.toLocaleString("en-IN")}</strong>
+            </div>
+          </div>
 
-        <div class="amenity-tags">
-          ${center.amenities.map((a) => `<span class="amenity-tag">${a}</span>`).join("")}
-        </div>
+          <div class="card-meta-row">
+            <span>${center.distanceKm.toFixed(1)} km away &bull; &#9733; ${center.rating.toFixed(1)}</span>
+            <span class="freshness-badge ${isStale ? "is-stale" : ""}">
+              ${formatFreshness(center.updatedMinutesAgo)}
+            </span>
+          </div>
 
-        <div class="card-actions">
-          <button type="button" class="btn btn-secondary" data-action="details" data-id="${center.id}">
-            Details &amp; Hours
-          </button>
-          <button
-            type="button"
-            class="btn ${isHeldHere ? "btn-teal" : "btn-primary"}"
-            data-action="hold"
-            data-id="${center.id}"
-            ${center.availableFlex === 0 && !isHeldHere ? "disabled" : ""}
-          >
-            ${isHeldHere ? "View Active Hold" : center.availableFlex === 0 ? "No Flex Seats" : "Hold 20m"}
-          </button>
+          <div class="amenity-tags">
+            ${center.amenities.map((a) => `<span class="amenity-tag">${a}</span>`).join("")}
+          </div>
+
+          <div class="card-actions">
+            <button type="button" class="btn btn-secondary" data-action="details" data-id="${center.id}">
+              Amenities &amp; Hours
+            </button>
+            <button
+              type="button"
+              class="btn ${isHeldHere ? "btn-teal" : "btn-cta"}"
+              data-action="hold"
+              data-id="${center.id}"
+              ${center.availableFlex === 0 && !isHeldHere ? "disabled" : ""}
+            >
+              ${isHeldHere ? "View Active Hold" : center.availableFlex === 0 ? "No Flex Seats" : "Hold Seat (20m)"}
+            </button>
+          </div>
         </div>
       `;
       els.centersGrid.appendChild(card);
@@ -318,7 +358,8 @@
       </div>
 
       <p style="font-size:0.86rem; margin:0 0 12px;">
-        <strong>Wi-Fi:</strong> ${center.wifiMbps} Mbps &bull; <strong>AC Hours:</strong> ${center.acHours}
+        <strong>Wi-Fi:</strong> ${center.wifiMbps} Mbps &bull; <strong>AC Hours:</strong> ${center.acHours} &bull;
+        <strong>Day Pass:</strong> &#8377;${center.dayPrice}
       </p>
 
       <h4 style="margin:12px 0 4px; color:var(--navy);">Typical Peak Hours</h4>
@@ -328,7 +369,7 @@
       <div>${reviewsHtml}</div>
 
       <div style="margin-top:18px; display:flex; gap:10px;">
-        <button type="button" class="btn btn-teal" id="modal-hold-btn" ${center.availableFlex === 0 ? "disabled" : ""}>
+        <button type="button" class="btn btn-cta" id="modal-hold-btn" ${center.availableFlex === 0 ? "disabled" : ""}>
           ${center.availableFlex === 0 ? "Currently Full" : "Hold Flex Seat for 20 Mins"}
         </button>
       </div>
@@ -387,9 +428,9 @@
       els.activeHoldContainer.innerHTML = `
         <h3 style="margin:0 0 6px; color:var(--navy);">No Active Seat Hold</h3>
         <p style="margin:0 0 14px; font-size:0.88rem; color:var(--text-muted);">
-          Browse live study centers in Student Explore and tap "Hold 20m" before commuting.
+          Browse live study centers in Explore Centers and tap "Hold Seat (20m)" before commuting.
         </p>
-        <button type="button" class="btn btn-primary" id="go-explore-btn">Explore Live Seats</button>
+        <button type="button" class="btn btn-cta" id="go-explore-btn">Explore Live Seats</button>
       `;
       document.getElementById("go-explore-btn").addEventListener("click", () => switchView("explore"));
       return;
@@ -547,7 +588,6 @@
   }
 
   function switchView(viewName) {
-    currentView = viewName;
     els.roleTabs.forEach((tab) => {
       tab.classList.toggle("is-active", tab.dataset.view === viewName);
     });
@@ -555,6 +595,7 @@
       section.classList.toggle("hidden", key !== viewName);
       section.classList.toggle("is-active", key === viewName);
     });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function renderAll() {
@@ -569,8 +610,27 @@
     tab.addEventListener("click", () => switchView(tab.dataset.view));
   });
 
+  els.brandHome.addEventListener("click", (e) => {
+    e.preventDefault();
+    switchView("explore");
+  });
+
+  els.heroSearchForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    state.search = els.searchInput.value;
+    state.budget = els.budgetSelect.value;
+    state.sort = els.sortSelect.value;
+    renderExplore();
+    els.centersGrid.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
   els.searchInput.addEventListener("input", (e) => {
     state.search = e.target.value;
+    renderExplore();
+  });
+
+  els.budgetSelect.addEventListener("change", (e) => {
+    state.budget = e.target.value;
     renderExplore();
   });
 
@@ -590,8 +650,10 @@
 
   els.resetFiltersBtn.addEventListener("click", () => {
     state.search = "";
+    state.budget = "all";
     state.filter = "all";
     els.searchInput.value = "";
+    els.budgetSelect.value = "all";
     els.filterChips.forEach((c) => c.classList.toggle("is-active", c.dataset.filter === "all"));
     renderExplore();
   });
@@ -656,7 +718,6 @@
     showToast(`WhatsApp fee reminder queued for ${btn.dataset.remind}.`);
   });
 
-  // Init
   renderAll();
-  timerInterval = setInterval(tickHoldTimer, 1000);
+  setInterval(tickHoldTimer, 1000);
 })();
