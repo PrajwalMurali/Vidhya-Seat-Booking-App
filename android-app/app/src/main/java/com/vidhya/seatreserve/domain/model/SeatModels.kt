@@ -26,6 +26,23 @@ enum class TimeSlot(val label: String) {
     TOMORROW_PM("Tomorrow\nPM")
 }
 
+enum class PlanType(val label: String) {
+    HOURLY("Hourly"),
+    DAILY("Daily Pass"),
+    WEEKLY("Weekly Plan"),
+    MONTHLY("Monthly"),
+    YEARLY("Yearly")
+}
+
+data class PricingPlan(
+    val hourlyRateInr: Int = 0,
+    val dailyRateInr: Int = 0,
+    val weeklyRateInr: Int = 0,
+    val monthlyRateInr: Int = 0,
+    val yearlyRateInr: Int = 0,
+    val minDailyHours: Int = 2
+)
+
 data class StudyCenterInfo(
     val id: String = "sms-1",
     val name: String = "SMS Study Centre",
