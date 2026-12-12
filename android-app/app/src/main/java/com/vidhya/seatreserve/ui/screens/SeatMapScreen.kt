@@ -73,7 +73,7 @@ fun SeatMapScreen(
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
             Text(
-                text = "Vidhya • SeatReserve",
+                text = "SAVIDHYA • SeatReserve",
                 color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
