@@ -3,6 +3,8 @@
 
     <application
         android:allowBackup="true"
+        android:icon="@drawable/savidhya_logo"
+        android:roundIcon="@drawable/savidhya_logo"
         android:label="SAVIDHYA"
         android:supportsRtl="true"
         android:theme="@style/Theme.Material3.DayNight.NoActionBar">

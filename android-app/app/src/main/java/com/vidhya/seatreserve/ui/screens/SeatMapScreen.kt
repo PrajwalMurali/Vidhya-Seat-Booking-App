@@ -1,6 +1,7 @@
 package com.vidhya.seatreserve.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,10 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vidhya.seatreserve.R
 import com.vidhya.seatreserve.domain.model.FloorZone
 import com.vidhya.seatreserve.domain.model.Seat
 import com.vidhya.seatreserve.domain.model.SeatSection
@@ -65,25 +69,38 @@ fun SeatMapScreen(
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        // Deep Purple Header
-        Column(
+        // Deep Purple Header with SAVIDHYA Logo
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(BrandPurple)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "SAVIDHYA • SeatReserve",
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
+            Image(
+                painter = painterResource(id = R.drawable.savidhya_logo),
+                contentDescription = "SAVIDHYA Logo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color.White)
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "${uiState.centerInfo.name} • ${uiState.freeSeatsCount} of ${uiState.totalSeatsCount} seats free",
-                color = Color(0xFFDDD6FE),
-                fontSize = 13.sp
-            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = "SAVIDHYA • Study Space Network",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "${uiState.centerInfo.name} • ${uiState.freeSeatsCount} of ${uiState.totalSeatsCount} seats free",
+                    color = Color(0xFFDDD6FE),
+                    fontSize = 12.sp
+                )
+            }
         }
 
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
