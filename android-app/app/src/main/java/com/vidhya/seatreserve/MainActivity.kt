@@ -5,9 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.EventSeat
-import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.ConfirmationNumber
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -24,17 +23,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.vidhya.seatreserve.ui.screens.EntryPassScreen
-import com.vidhya.seatreserve.ui.screens.MyBookingsScreen
-import com.vidhya.seatreserve.ui.screens.SeatMapScreen
-import com.vidhya.seatreserve.ui.theme.BrandPurple
+import com.vidhya.seatreserve.domain.model.UserRole
+import com.vidhya.seatreserve.ui.screens.AuthScreen
+import com.vidhya.seatreserve.ui.screens.BookingsAndPassScreen
+import com.vidhya.seatreserve.ui.screens.LibrarianPortalScreen
+import com.vidhya.seatreserve.ui.screens.SeatBookingScreen
+import com.vidhya.seatreserve.ui.screens.StudentHomeScreen
+import com.vidhya.seatreserve.ui.theme.BmsCrimson
 import com.vidhya.seatreserve.ui.theme.VidhyaSeatReserveTheme
 import com.vidhya.seatreserve.ui.viewmodel.SeatReserveViewModel
 
-enum class BottomTab(val label: String) {
-    SEAT_MAP("Seat map"),
-    MY_BOOKINGS("My bookings"),
-    ENTRY_PASS("Entry pass")
+enum class StudentTab {
+    HOME,
+    MY_PASS
 }
 
 class MainActivity : ComponentActivity() {
@@ -42,17 +43,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             VidhyaSeatReserveTheme {
-                VidhyaSeatReserveApp()
+                SavidhyaRootApp()
             }
         }
     }
 }
 
 @Composable
-fun VidhyaSeatReserveApp(vm: SeatReserveViewModel = viewModel()) {
+fun SavidhyaRootApp(vm: SeatReserveViewModel = viewModel()) {
     val uiState by vm.uiState.collectAsState()
-    var activeTab by remember { mutableStateOf(BottomTab.SEAT_MAP) }
     val snackbarHostState = remember { SnackbarHostState() }
+    var studentTab by remember { mutableStateOf(StudentTab.HOME) }
+    var inCenterDetail by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.statusMessage) {
         uiState.statusMessage?.let { msg ->
@@ -61,54 +63,103 @@ fun VidhyaSeatReserveApp(vm: SeatReserveViewModel = viewModel()) {
         }
     }
 
+    val session = uiState.userSession
+    if (session == null) {
+        Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+            AuthScreen(
+                onSubmit = { name, contact, role, isReg ->
+                    vm.loginOrRegister(name, contact, role, isReg)
+                    studentTab = StudentTab.HOME
+                    inCenterDetail = false
+                }
+            )
+        }
+        return
+    }
+
+    if (session.role == UserRole.LIBRARIAN) {
+        Scaffold(snackbarHost = { SnackbarHost(snackbarHostState) }) { padding ->
+            LibrarianPortalScreen(
+                uiState = uiState,
+                onCreateLibrary = vm::createLibrary,
+                onUpdateLibrary = vm::updateLibrary,
+                onDeleteLibrary = vm::deleteLibrary,
+                onToggleSeatStatus = vm::toggleSeatStatus,
+                onLogout = vm::logout,
+                modifier = Modifier.padding(padding)
+            )
+        }
+        return
+    }
+
+    // Student Flow
     Scaffold(
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = activeTab == BottomTab.SEAT_MAP,
-                    onClick = { activeTab = BottomTab.SEAT_MAP },
-                    icon = { Icon(Icons.Outlined.EventSeat, contentDescription = null) },
-                    label = { Text(BottomTab.SEAT_MAP.label) }
-                )
-                NavigationBarItem(
-                    selected = activeTab == BottomTab.MY_BOOKINGS,
-                    onClick = { activeTab = BottomTab.MY_BOOKINGS },
-                    icon = { Icon(Icons.Outlined.BookmarkBorder, contentDescription = null) },
-                    label = { Text(BottomTab.MY_BOOKINGS.label) }
-                )
-                NavigationBarItem(
-                    selected = activeTab == BottomTab.ENTRY_PASS,
-                    onClick = { activeTab = BottomTab.ENTRY_PASS },
-                    icon = { Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = BrandPurple) },
-                    label = { Text(BottomTab.ENTRY_PASS.label) }
-                )
+            if (!inCenterDetail) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = studentTab == StudentTab.HOME,
+                        onClick = { studentTab = StudentTab.HOME },
+                        icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
+                        label = { Text("Home") }
+                    )
+                    NavigationBarItem(
+                        selected = studentTab == StudentTab.MY_PASS,
+                        onClick = { studentTab = StudentTab.MY_PASS },
+                        icon = {
+                            Icon(
+                                Icons.Outlined.ConfirmationNumber,
+                                contentDescription = null,
+                                tint = if (uiState.activeBooking != null) BmsCrimson else androidx.compose.ui.graphics.Color.Unspecified
+                            )
+                        },
+                        label = { Text(if (uiState.activeBooking != null) "My Seat (1)" else "My Pass") }
+                    )
+                }
             }
         }
     ) { innerPadding ->
-        when (activeTab) {
-            BottomTab.SEAT_MAP -> SeatMapScreen(
-                uiState = uiState,
-                onSelectFloor = vm::selectFloor,
+        if (inCenterDetail && uiState.selectedCenter != null) {
+            SeatBookingScreen(
+                center = uiState.selectedCenter!!,
+                selectedSeatId = uiState.selectedSeatId,
+                selectedPlan = uiState.selectedPlan,
+                hasActiveBooking = uiState.activeBooking != null,
+                onBack = { inCenterDetail = false },
                 onSelectSeat = vm::selectSeat,
-                onSelectTimeSlot = vm::selectTimeSlot,
-                onReserveClick = {
-                    vm.reserveSelectedSeat()
-                    activeTab = BottomTab.MY_BOOKINGS
+                onSelectPlan = vm::selectPlan,
+                onHoldSeat = {
+                    vm.holdSelectedSeat()
+                    inCenterDetail = false
+                    studentTab = StudentTab.MY_PASS
+                },
+                onBookAndPay = {
+                    vm.bookAndPaySelectedSeat()
+                    inCenterDetail = false
+                    studentTab = StudentTab.MY_PASS
                 },
                 modifier = Modifier.padding(innerPadding)
             )
-            BottomTab.MY_BOOKINGS -> MyBookingsScreen(
+        } else if (studentTab == StudentTab.HOME) {
+            StudentHomeScreen(
                 uiState = uiState,
-                onOpenEntryPass = { activeTab = BottomTab.ENTRY_PASS },
-                onReleaseBooking = vm::releaseActiveBooking,
-                onGoToMap = { activeTab = BottomTab.SEAT_MAP },
+                onSearchChange = vm::updateSearch,
+                onFilterChange = vm::setFilter,
+                onOpenCenter = { center ->
+                    vm.selectCenter(center.id)
+                    inCenterDetail = true
+                },
+                onLogout = vm::logout,
                 modifier = Modifier.padding(innerPadding)
             )
-            BottomTab.ENTRY_PASS -> EntryPassScreen(
+        } else {
+            BookingsAndPassScreen(
                 uiState = uiState,
+                onPayHold = vm::payForActiveHold,
                 onSimulateQrCheckIn = vm::simulateQrCheckIn,
-                onReleaseBooking = vm::releaseActiveBooking,
+                onFreeSeat = vm::freeActiveSeat,
+                onBrowseCenters = { studentTab = StudentTab.HOME },
                 modifier = Modifier.padding(innerPadding)
             )
         }

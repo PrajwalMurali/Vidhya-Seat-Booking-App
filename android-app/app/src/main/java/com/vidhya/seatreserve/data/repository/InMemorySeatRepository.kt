@@ -1,12 +1,11 @@
 package com.vidhya.seatreserve.data.repository
 
+import com.vidhya.seatreserve.data.seed.ChandraLayoutSeed
 import com.vidhya.seatreserve.domain.model.Booking
-import com.vidhya.seatreserve.domain.model.FloorZone
-import com.vidhya.seatreserve.domain.model.Seat
-import com.vidhya.seatreserve.domain.model.SeatSection
+import com.vidhya.seatreserve.domain.model.PlanType
+import com.vidhya.seatreserve.domain.model.PricingPlan
 import com.vidhya.seatreserve.domain.model.SeatStatus
-import com.vidhya.seatreserve.domain.model.StudyCenterInfo
-import com.vidhya.seatreserve.domain.model.TimeSlot
+import com.vidhya.seatreserve.domain.model.StudyCenter
 import com.vidhya.seatreserve.domain.state.SeatStateMachine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,113 +19,186 @@ class InMemorySeatRepository : SeatRepository {
         const val HOLD_TTL_MILLIS = 15L * 60L * 1000L
     }
 
-    private val bookingMutex = Mutex()
+    private val mutex = Mutex()
 
-    override val centerInfo: StudyCenterInfo = StudyCenterInfo()
-
-    private val _seats = MutableStateFlow(buildInitialSeats())
-    override val seats: StateFlow<List<Seat>> = _seats.asStateFlow()
+    private val _centers = MutableStateFlow(ChandraLayoutSeed.initialStudyCenters())
+    override val centers: StateFlow<List<StudyCenter>> = _centers.asStateFlow()
 
     private val _activeBooking = MutableStateFlow<Booking?>(null)
     override val activeBooking: StateFlow<Booking?> = _activeBooking.asStateFlow()
 
-    override suspend fun reserveSeat(seatId: String, timeSlot: TimeSlot): Result<Booking> =
-        bookingMutex.withLock {
-            if (_activeBooking.value != null) {
-                return@withLock Result.failure(IllegalStateException("You already have an active seat hold."))
-            }
+    override suspend fun holdSeat(centerId: String, seatId: String, planType: PlanType): Result<Booking> =
+        reserveOrBookInternal(centerId, seatId, planType, payNow = false)
 
-            val currentList = _seats.value
-            val target = currentList.find { it.id == seatId }
-                ?: return@withLock Result.failure(IllegalArgumentException("Seat not found."))
+    override suspend fun bookAndPaySeat(centerId: String, seatId: String, planType: PlanType): Result<Booking> =
+        reserveOrBookInternal(centerId, seatId, planType, payNow = true)
 
-            if (!SeatStateMachine.canReserve(target.status)) {
-                return@withLock Result.failure(IllegalStateException("Seat ${target.numberLabel} is no longer available."))
-            }
-
-            val nextStatus = SeatStateMachine.nextOnReserve(target.status)
-            _seats.value = currentList.map { if (it.id == seatId) it.copy(status = nextStatus) else it }
-
-            val now = System.currentTimeMillis()
-            val booking = Booking(
-                bookingId = "BK-${UUID.randomUUID().toString().take(6).uppercase()}",
-                centerName = centerInfo.name,
-                seatId = target.id,
-                seatNumberLabel = target.numberLabel,
-                floor = target.floor,
-                timeSlot = timeSlot,
-                status = SeatStatus.HELD,
-                qrToken = "SMS-${target.id}-${now % 100000}",
-                reservedAtMillis = now,
-                expiresAtMillis = now + HOLD_TTL_MILLIS
-            )
-            _activeBooking.value = booking
-            Result.success(booking)
+    private suspend fun reserveOrBookInternal(
+        centerId: String,
+        seatId: String,
+        planType: PlanType,
+        payNow: Boolean
+    ): Result<Booking> = mutex.withLock {
+        if (_activeBooking.value != null) {
+            return@withLock Result.failure(IllegalStateException("You already have an active seat. Free it before booking another."))
         }
 
-    override suspend fun checkInWithQr(qrToken: String): Result<Booking> =
-        bookingMutex.withLock {
-            val current = _activeBooking.value
-                ?: return@withLock Result.failure(IllegalStateException("No active hold to check in."))
+        val center = _centers.value.find { it.id == centerId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Study center not found."))
 
-            if (current.qrToken != qrToken) {
-                return@withLock Result.failure(IllegalArgumentException("Invalid QR token."))
-            }
+        val seat = center.seats.find { it.id == seatId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Seat not found."))
 
-            val nextStatus = SeatStateMachine.nextOnCheckIn(current.status)
-            _seats.value = _seats.value.map {
-                if (it.id == current.seatId) it.copy(status = nextStatus) else it
-            }
-            val updated = current.copy(status = SeatStatus.CHECKED_IN)
-            _activeBooking.value = updated
-            Result.success(updated)
+        if (!SeatStateMachine.canReserveOrBook(seat.status)) {
+            return@withLock Result.failure(IllegalStateException("Seat ${seat.numberLabel} is not available."))
         }
 
-    override suspend fun releaseActiveBooking(isAutoExpired: Boolean): Result<Unit> =
-        bookingMutex.withLock {
-            val current = _activeBooking.value ?: return@withLock Result.success(Unit)
-            _seats.value = _seats.value.map {
-                if (it.id == current.seatId && SeatStateMachine.canRelease(it.status)) {
-                    it.copy(status = SeatStateMachine.nextOnRelease(it.status))
-                } else {
-                    it
-                }
-            }
+        val nextStatus = if (payNow) SeatStatus.BOOKED_PAID else SeatStatus.HELD
+        updateSeatInCenter(centerId, seatId, nextStatus)
+
+        val now = System.currentTimeMillis()
+        val booking = Booking(
+            bookingId = "BMS-${UUID.randomUUID().toString().take(6).uppercase()}",
+            centerId = center.id,
+            centerName = center.name,
+            seatId = seat.id,
+            seatNumberLabel = seat.numberLabel,
+            planType = planType,
+            amountInr = center.pricing.priceFor(planType),
+            isPaid = payNow,
+            status = nextStatus,
+            qrToken = "SVD-${seat.id}-${now % 100000}",
+            createdAtMillis = now,
+            expiresAtMillis = now + HOLD_TTL_MILLIS
+        )
+        _activeBooking.value = booking
+        Result.success(booking)
+    }
+
+    override suspend fun payForActiveHold(): Result<Booking> = mutex.withLock {
+        val current = _activeBooking.value
+            ?: return@withLock Result.failure(IllegalStateException("No active hold found."))
+        if (!SeatStateMachine.canPayFromHold(current.status)) {
+            return@withLock Result.failure(IllegalStateException("Seat is already paid or checked in."))
+        }
+        updateSeatInCenter(current.centerId, current.seatId, SeatStatus.BOOKED_PAID)
+        val updated = current.copy(isPaid = true, status = SeatStatus.BOOKED_PAID)
+        _activeBooking.value = updated
+        Result.success(updated)
+    }
+
+    override suspend fun checkInWithQr(qrToken: String): Result<Booking> = mutex.withLock {
+        val current = _activeBooking.value
+            ?: return@withLock Result.failure(IllegalStateException("No active booking found."))
+        if (current.qrToken != qrToken || !SeatStateMachine.canCheckIn(current.status)) {
+            return@withLock Result.failure(IllegalStateException("Invalid QR or seat state."))
+        }
+        updateSeatInCenter(current.centerId, current.seatId, SeatStatus.CHECKED_IN)
+        val updated = current.copy(status = SeatStatus.CHECKED_IN)
+        _activeBooking.value = updated
+        Result.success(updated)
+    }
+
+    override suspend fun freeActiveSeat(): Result<Unit> = mutex.withLock {
+        val current = _activeBooking.value ?: return@withLock Result.success(Unit)
+        updateSeatInCenter(current.centerId, current.seatId, SeatStatus.AVAILABLE)
+        _activeBooking.value = null
+        Result.success(Unit)
+    }
+
+    override suspend fun createLibrary(
+        name: String,
+        address: String,
+        phone: String,
+        openHours: String,
+        totalSeats: Int,
+        pricing: PricingPlan
+    ): Result<StudyCenter> = mutex.withLock {
+        val id = "cl-${UUID.randomUUID().toString().take(6)}"
+        val safeSeats = totalSeats.coerceIn(12, 80)
+        val newCenter = StudyCenter(
+            id = id,
+            name = name.trim(),
+            category = "Study Center",
+            rating = 5.0,
+            reviewCount = 1,
+            address = address.trim(),
+            phone = phone.trim().ifBlank { "Not listed" },
+            openHours = openHours.trim().ifBlank { "Open 24 hours" },
+            highlightQuote = "Newly added Chandra Layout study center.",
+            directionsUrl = "https://www.google.com/maps/search/${name.replace(" ", "+")}",
+            totalSeats = safeSeats,
+            pricing = pricing,
+            seats = ChandraLayoutSeed.createSeatsForCenter(id, safeSeats)
+        )
+        _centers.value = listOf(newCenter) + _centers.value
+        Result.success(newCenter)
+    }
+
+    override suspend fun updateLibrary(
+        centerId: String,
+        name: String,
+        address: String,
+        phone: String,
+        openHours: String,
+        totalSeats: Int,
+        pricing: PricingPlan
+    ): Result<StudyCenter> = mutex.withLock {
+        val existing = _centers.value.find { it.id == centerId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Library not found."))
+
+        val safeSeats = totalSeats.coerceIn(12, 80)
+        val updatedSeats = if (safeSeats == existing.seats.size) {
+            existing.seats
+        } else {
+            ChandraLayoutSeed.createSeatsForCenter(centerId, safeSeats)
+        }
+
+        val updated = existing.copy(
+            name = name.trim(),
+            address = address.trim(),
+            phone = phone.trim().ifBlank { "Not listed" },
+            openHours = openHours.trim().ifBlank { "Open 24 hours" },
+            totalSeats = safeSeats,
+            pricing = pricing,
+            seats = updatedSeats
+        )
+        _centers.value = _centers.value.map { if (it.id == centerId) updated else it }
+        Result.success(updated)
+    }
+
+    override suspend fun deleteLibrary(centerId: String): Result<Unit> = mutex.withLock {
+        if (_activeBooking.value?.centerId == centerId) {
             _activeBooking.value = null
-            Result.success(Unit)
         }
+        _centers.value = _centers.value.filterNot { it.id == centerId }
+        Result.success(Unit)
+    }
 
-    private fun buildInitialSeats(): List<Seat> {
-        val result = mutableListOf<Seat>()
-        FloorZone.entries.forEach { floor ->
-            for (i in 1..16) {
-                result += Seat(
-                    id = "${floor.name}-A-$i",
-                    numberLabel = i.toString().padStart(2, '0'),
-                    floor = floor,
-                    section = SeatSection.SILENT_ZONE_A,
-                    status = SeatStatus.AVAILABLE
-                )
-            }
-            for (i in 1..16) {
-                result += Seat(
-                    id = "${floor.name}-B-$i",
-                    numberLabel = i.toString().padStart(2, '0'),
-                    floor = floor,
-                    section = SeatSection.SILENT_ZONE_B,
-                    status = SeatStatus.AVAILABLE
-                )
-            }
-            for (i in 1..5) {
-                result += Seat(
-                    id = "${floor.name}-W-$i",
-                    numberLabel = i.toString().padStart(2, '0'),
-                    floor = floor,
-                    section = SeatSection.WINDOW_ROW,
-                    status = SeatStatus.AVAILABLE
-                )
-            }
+    override suspend fun cycleSeatStatus(centerId: String, seatId: String): Result<SeatStatus> = mutex.withLock {
+        val center = _centers.value.find { it.id == centerId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Library not found."))
+        val seat = center.seats.find { it.id == seatId }
+            ?: return@withLock Result.failure(IllegalArgumentException("Seat not found."))
+
+        val next = when (seat.status) {
+            SeatStatus.AVAILABLE -> SeatStatus.OCCUPIED_WALKIN
+            SeatStatus.OCCUPIED_WALKIN -> SeatStatus.MAINTENANCE
+            SeatStatus.MAINTENANCE -> SeatStatus.AVAILABLE
+            else -> seat.status // Protect active student bookings
         }
-        return result
+        updateSeatInCenter(centerId, seatId, next)
+        Result.success(next)
+    }
+
+    private fun updateSeatInCenter(centerId: String, seatId: String, status: SeatStatus) {
+        _centers.value = _centers.value.map { center ->
+            if (center.id != centerId) center
+            else center.copy(
+                seats = center.seats.map { seat ->
+                    if (seat.id == seatId) seat.copy(status = status) else seat
+                }
+            )
+        }
     }
 }
