@@ -19,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -182,10 +183,24 @@ fun BookingsAndPassScreen(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HorizontalDivider(color = Color(0xFFE2E8F0))
+                        Spacer(modifier = Modifier.height(14.dp))
                         QrMatrixPreview(seed = booking.qrToken)
                         Spacer(modifier = Modifier.height(6.dp))
                         Text("QR Token: ${booking.qrToken}", fontSize = 11.sp, color = TextMuted)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = Color(0xFFF8FAFC)
+                        ) {
+                            Text(
+                                text = "Show this QR pass at the library reception desk",
+                                fontSize = 11.sp,
+                                color = TextMuted,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(18.dp))
 
