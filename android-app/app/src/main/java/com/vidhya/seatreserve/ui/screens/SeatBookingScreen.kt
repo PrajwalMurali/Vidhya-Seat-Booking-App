@@ -212,6 +212,27 @@ fun SeatBookingScreen(
                 border = BorderStroke(1.dp, Color(0xFFE2E8F0))
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color(0xFFF1F5F9)
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "FRONT DESK & ENTRANCE",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = TextMuted,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                    }
+
                     SeatSection.entries.forEach { section ->
                         val sectionSeats = center.seats.filter { it.section == section }
                         if (sectionSeats.isNotEmpty()) {
