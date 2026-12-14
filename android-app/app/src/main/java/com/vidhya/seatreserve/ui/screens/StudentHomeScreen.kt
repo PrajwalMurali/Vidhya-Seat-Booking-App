@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
@@ -130,6 +131,13 @@ fun StudentHomeScreen(
                     onValueChange = onSearchChange,
                     placeholder = { Text("Search Chandra Layout study centres, 80 Feet Rd...", fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                            }
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -207,12 +215,55 @@ fun StudentHomeScreen(
         }
 
         // Vertical Study Center Cards
-        items(uiState.filteredCenters, key = { it.id }) { center ->
-            StudyCenterListCard(
-                center = center,
-                onOpen = { onOpenCenter(center) },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-            )
+        if (uiState.filteredCenters.isEmpty()) {
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "No matching study centres",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = TextPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Try another street name or clear your active filter.",
+                            fontSize = 12.sp,
+                            color = TextMuted
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = {
+                                onSearchChange("")
+                                onFilterChange(CenterFilter.ALL)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = BmsCrimson)
+                        ) {
+                            Text("Reset Filters")
+                        }
+                    }
+                }
+            }
+        } else {
+            items(uiState.filteredCenters, key = { it.id }) { center ->
+                StudyCenterListCard(
+                    center = center,
+                    onOpen = { onOpenCenter(center) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                )
+            }
         }
     }
 }
