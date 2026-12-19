@@ -267,11 +267,6 @@ fun LibrarianPortalScreen(
                                     color = SeatAvailableGreen,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Text(
-                                    "Day ₹${center.pricing.dailyRateInr} | Wk ₹${center.pricing.weeklyRateInr} | Mo ₹${center.pricing.monthlyRateInr} | Yr ₹${center.pricing.yearlyRateInr}",
-                                    fontSize = 11.sp,
-                                    color = TextMuted
-                                )
                             }
 
                             Row {
@@ -286,6 +281,12 @@ fun LibrarianPortalScreen(
                                 }
                             }
                         }
+
+                        Text(
+                            "Day ₹${center.pricing.dailyRateInr} | Wk ₹${center.pricing.weeklyRateInr} | Mo ₹${center.pricing.monthlyRateInr} | Yr ₹${center.pricing.yearlyRateInr}",
+                            fontSize = 11.sp,
+                            color = TextMuted
+                        )
 
                         Spacer(modifier = Modifier.height(6.dp))
                         OutlinedButton(

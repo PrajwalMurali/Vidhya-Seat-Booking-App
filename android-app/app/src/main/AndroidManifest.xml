@@ -7,7 +7,7 @@
         android:roundIcon="@drawable/savidhya_logo"
         android:label="SAVIDHYA"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
             android:exported="true">

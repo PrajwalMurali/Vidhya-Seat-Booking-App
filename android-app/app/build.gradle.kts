@@ -1,7 +1,13 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Keep Gradle build outputs outside OneDrive to prevent ReadOnly/ReparsePoint file locks
+if (projectDir.absolutePath.contains("OneDrive", ignoreCase = true)) {
+    layout.buildDirectory.set(
+        file("${System.getProperty("user.home")}/AndroidBuilds/${rootProject.name}/${project.name}")
+    )
 }
 
 android {
@@ -29,10 +35,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = "17"
     }
 
     buildFeatures {

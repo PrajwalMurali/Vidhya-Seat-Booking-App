@@ -2,6 +2,7 @@ package com.vidhya.seatreserve
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -10,6 +11,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vidhya.seatreserve.domain.model.UserRole
 import com.vidhya.seatreserve.ui.screens.AuthScreen
@@ -30,6 +33,7 @@ import com.vidhya.seatreserve.ui.screens.LibrarianPortalScreen
 import com.vidhya.seatreserve.ui.screens.SeatBookingScreen
 import com.vidhya.seatreserve.ui.screens.StudentHomeScreen
 import com.vidhya.seatreserve.ui.theme.BmsCrimson
+import com.vidhya.seatreserve.ui.theme.TextMuted
 import com.vidhya.seatreserve.ui.theme.VidhyaSeatReserveTheme
 import com.vidhya.seatreserve.ui.viewmodel.SeatReserveViewModel
 
@@ -93,16 +97,32 @@ fun SavidhyaRootApp(vm: SeatReserveViewModel = viewModel()) {
     }
 
     // Student Flow
+    BackHandler(enabled = inCenterDetail) {
+        inCenterDetail = false
+    }
+    BackHandler(enabled = !inCenterDetail && studentTab == StudentTab.MY_PASS) {
+        studentTab = StudentTab.HOME
+    }
+
+    val navItemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = BmsCrimson,
+        selectedTextColor = BmsCrimson,
+        indicatorColor = BmsCrimson.copy(alpha = 0.14f),
+        unselectedIconColor = TextMuted,
+        unselectedTextColor = TextMuted
+    )
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (!inCenterDetail) {
-                NavigationBar {
+                NavigationBar(containerColor = Color.White) {
                     NavigationBarItem(
                         selected = studentTab == StudentTab.HOME,
                         onClick = { studentTab = StudentTab.HOME },
                         icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
-                        label = { Text("Home") }
+                        label = { Text("Home") },
+                        colors = navItemColors
                     )
                     NavigationBarItem(
                         selected = studentTab == StudentTab.MY_PASS,
@@ -111,10 +131,11 @@ fun SavidhyaRootApp(vm: SeatReserveViewModel = viewModel()) {
                             Icon(
                                 Icons.Outlined.ConfirmationNumber,
                                 contentDescription = null,
-                                tint = if (uiState.activeBooking != null) BmsCrimson else androidx.compose.ui.graphics.Color.Unspecified
+                                tint = if (uiState.activeBooking != null) BmsCrimson else Color.Unspecified
                             )
                         },
-                        label = { Text(if (uiState.activeBooking != null) "My Seat (1)" else "My Pass") }
+                        label = { Text(if (uiState.activeBooking != null) "My Seat (1)" else "My Pass") },
+                        colors = navItemColors
                     )
                 }
             }

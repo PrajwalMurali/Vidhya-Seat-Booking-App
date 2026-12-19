@@ -129,7 +129,14 @@ fun StudentHomeScreen(
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchChange,
-                    placeholder = { Text("Search Chandra Layout study centres, 80 Feet Rd...", fontSize = 13.sp) },
+                    placeholder = {
+                        Text(
+                            text = "Search Chandra Layout centres, 80 Feet Rd...",
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (uiState.searchQuery.isNotEmpty()) {
